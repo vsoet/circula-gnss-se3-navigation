@@ -69,7 +69,7 @@ def readobs(path):
             if not line.startswith(">"):
                 raise ValueError("invalid satellite-count boundary")
             fields=line[1:].split()
-            flag,count=map(int,fields[6:8])
+            flag,count=map(int, fields if len(fields)==2 and fields[0]=="4" else fields[6:8])
             if flag==4:
                 labels=[next(f)[60:].strip() for _ in range(count)]
                 if any(label!="GLONASS SLOT / FRQ #" for label in labels):
