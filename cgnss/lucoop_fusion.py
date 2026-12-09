@@ -108,7 +108,7 @@ def run(lu,tokyo):
     # observations are stationary and do not replace factory calibration.
     early=(ts<ts[0]+30*NS)&(np.linalg.norm(g,axis=1)<.015)&(abs(np.linalg.norm(f,axis=1)-9.80665)<.15)
     bg=np.median(g[early],axis=0) if early.sum()>=100 else np.zeros(3)
-    ep,anchor,basis=tape(lu,rover_path=lu/"rover.obs",base_path=lu/"base.obs",nav_path=lu/"base.nav")
+    ep,anchor,basis=tape(lu,rover_path=lu/"rover.obs",base_path=lu/"base.obs",nav_path=lu/"scripps-gps.nav")
     ep={t:e for t,e in ep.items() if ts[0]<=t<=ts[-1]}
     if not ep:raise ValueError("no observation/IMU time overlap")
     eligible=min(ep)+30*NS

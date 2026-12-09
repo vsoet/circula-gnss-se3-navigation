@@ -21,3 +21,13 @@ The archive is a research-use candidate: [University record and terms](https://d
 SAP1 is virtual, with undocumented network synthesis details. ICP is an
 independent measurement modality, not an unlimited accuracy guarantee.
 The four partial total-station surveys are not part of this score.
+
+**Orbit input preflight correction (before any scored transfer).** The original
+BKG file tested positive for format and date, but provides a missing-value
+sentinel for all GPS transmission times. The strict run therefore produced
+zero eligible estimates and scored no positions. Replace only this input
+with the [official Scripps GPS archive for 2021 day 343](https://garner.ucsd.edu/rinex/2021/343/auto3430.21n.Z)
+(SHA-256 8d674053c7dee0cdd90bb74f54c368ba79798eccdabdbd1f553b5651de8b658f).
+After local decompression, use `python -m cgnss.rinex2_nav INPUT scripps-gps.nav`.
+The converter preserves the GPS transmission times rather than substituting
+TOE or a guessed availability time. Estimator settings are unchanged.
