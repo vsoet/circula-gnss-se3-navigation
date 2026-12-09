@@ -58,7 +58,7 @@ def xyutm32(xyz):
 
 def read_truth(data,anchor,basis):
     timed=np.loadtxt(data/"icp_utm.txt",delimiter=",")
-    xyz=np.loadtxt(data/"icp_ecef_xyz.txt")
+    xyz=np.loadtxt(data/"icp_ecef_xyz.txt",delimiter=",")
     if timed.shape!=(len(xyz),8) or xyz.shape[1]!=3:
         raise ValueError("different ICP row counts")
     align=np.linalg.norm(xyutm32(xyz)-timed[:,2:4],axis=1)
