@@ -32,3 +32,39 @@ The three official download links returned a 22,526,745-byte GNSS ZIP, a 140,442
 From the repository root, run **python -B -m cgnss.coverage data/urban-medium --gps-utc 18**. The [provider synchronization note](https://github.com/IPNL-POLYU/UrbanNavDataset/blob/master/docs/GETTING_STARTED.md#time-synchronization-between-gps-time-and-ros-time) documents the May 2021 GPS-minus-UTC offset. The audit checks all reference rows against both columns and converts RINEX GPS time exactly to nanoseconds; it uses preceding IMU arrival times only. It does not prove physical cross-sensor synchronization or use the reference in a filter.
 
 The IMU had 314,194 increasing stamps over 785.47 s, with 2.498 ms median spacing and 10.22 ms maximum spacing. All 787 reference rows agree across the GPS/UTC columns. The primary F9P file has 657 nominal observation epochs (655 inside the reference and IMU time ranges); the separate F9P splitter file has 786 (785 inside both). This corroborates the need to choose the receiver by predeclared training coverage and signal checks, not by residual performance. The audit inventories declared signal codes, not per-epoch common phase observations. Clock-range overlap is not a calibrated residual or real-data benchmark.
+
+## Tokyo feasibility branch (separate from the Hong Kong candidate split)
+
+The [provider's Tokyo manifest](https://github.com/IPNL-POLYU/UrbanNavDataset#dataset-1-urbannav-tk-20181219) lists two drives with a base receiver and a navigation file under the same UrbanNav data license. Both drives share the 2018-12-19 campaign; neither is an untouched new day. Do not label them as three independent train/validation/test trajectories, mix them into the Hong Kong split, or use a Tokyo file as a base for Hong Kong. Odaiba can be used for feasibility; reserve Shinjuku until policy and admissible inputs are frozen. Published comparisons require independent confirmation beyond this one collection day.
+
+All twelve non-LiDAR members (base observations and navigation, two rover files, IMU and reference per drive) were read locally from the official archive with ZIP checks and SHA-256. The compressed transfer was 61,713,640 bytes versus a 4,452,177,524-byte full archive. The base observations are RINEX 3.02 and the mixed navigation file is 3.03. The IMU median spacing is 20.003 ms in both runs; reference spacing is 100 ms. A symmetric retrospective timestamp-only proximity check (20 ms) found 1,238 of 12,397 nominal Odaiba Trimble rover epochs inside both IMU and reference ranges had a close base epoch. Shinjuku had 2,079 of 20,789. The base is only 1 Hz, so most rover epochs are not simultaneous. These are **upper bounds**, not usable double differences: per-epoch shared phase, continuity, ambiguity resets, causal availability, ephemeris health/fit and antenna-to-IMU transforms still need validation. No accuracy or fusion result is reported.
+
+### GPS L1 carrier-phase feasibility screen (Tokyo)
+
+The Trimble rover and base have **exactly matching logged timestamps** for this
+subset. Whole observation-file counts below do not apply the separate
+IMU/reference boundary mask. The signal screen requires common GPS C1C and L1C
+values, finite and nonzero at both receivers. The next column excludes epochs
+with fewer than four satellites after removing L1C fields with loss-of-lock or
+half-cycle flags. The last column additionally requires the latest GPS broadcast
+record to be healthy, transmitted at least one second before the pair, and have
+an ephemeris reference time within two hours. That one-second margin and two-hour
+radius are audit conventions, not a measurement of actual reception or validation
+of broadcast orbit accuracy. See the [IGS RINEX 3.03 specification](https://files.igs.org/pub/data/format/rinex303.pdf).
+
+| Site / rover | Matching | Pairs | 4+ common | 4+ after lock screen | 4+ after orbit screen |
+|---|---|---:|---:|---:|---:|
+| Odaiba / Trimble | Exact | 1,240 | 917 | 913 | 913 |
+| Shinjuku / Trimble | Exact | 2,081 | 1,273 | 1,262 | 1,262 |
+| Odaiba / u-blox | Exact | 28 | 28 | 28 | 28 |
+| Shinjuku / u-blox | Exact | 542 | 241 | 174 | 174 |
+| Odaiba / u-blox | Symmetric 20 ms | 1,242 | 854 | 728 | 728 |
+| Shinjuku / u-blox | Symmetric 20 ms | 2,096 | 1,127 | 865 | 865 |
+
+Four common satellites only screen measurement count: they do not guarantee
+adequate geometry, ambiguity observability, or continuity through gaps. The
+symmetric u-blox check may use a future base timestamp and is not causal
+evidence. The archive does not expose original packet delivery times. Begin
+with exact-time Trimble at Odaiba; keep Shinjuku reference positions untouched
+during estimator development and evaluate gaps as well as available fixes.
+No position was estimated in this screen.
