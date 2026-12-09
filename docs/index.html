@@ -6,8 +6,8 @@
 </style></head><body><main><header>
 <small>Civilian ground-vehicle research · Tokyo UrbanNav</small>
 <h1>Navigation through GPS gaps</h1>
-<p>How much can a wheel-speed sensor and a gyroscope recover during an outage? A frozen replay answers that question on Shinjuku. The Circula filter is a separate, unvalidated research extension.</p>
-<nav><a href="technical-note.pdf">Technical note (PDF)</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Code &amp; protocol</a><a href="tokyo-planar-results.json">Aggregate results</a></nav>
+<p>How much can a wheel-speed sensor and a gyroscope recover during an outage? A frozen replay answers that question on Shinjuku. Separately, the four-arm fusion study found no consistent benefit from the circular gate over Huber.</p>
+<nav><a href="fusion.html">Four-arm fusion results</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Code &amp; protocol</a><a href="tokyo-planar-results.json">Aggregate results</a></nav>
 <div class="stats"><div class="stat"><b>127 → 28 m</b>30 s median vs constant velocity</div><div class="stat"><b>93 m</b>30 s wheel/gyro p95</div><div class="stat"><b>13</b>Paired 30 s endpoints</div></div></header>
 <section><h2>What held up on Shinjuku</h2><p>Each arm started from the same GPS fixes. The gyro sign and bias were calibrated on Odaiba only. All numbers below are horizontal endpoint error in metres.</p>
 <div class="scroll"><table><thead><tr><th>Masked GPS</th><th>Pairs</th><th>Hold median</th><th>Velocity median</th><th>Wheel/gyro median</th><th>Wheel/gyro p95</th></tr></thead><tbody><tr><td>10 s</td><td>20</td><td>48.45</td><td>28.93</td><td>6.99</td><td>55.69</td></tr><tr><td>30 s</td><td>13</td><td>94.46</td><td>126.73</td><td>27.65</td><td>93.47</td></tr><tr><td>60 s</td><td>11</td><td>173.73</td><td>246.56</td><td>37.19</td><td>152.09</td></tr></tbody></table></div>
@@ -17,7 +17,7 @@
 <label for="rho">Concentration: <output id="rv" for="rho"></output></label><input id="rho" type="range" min="0" max="0.95" value="0.60" step="0.01">
 <label for="phase">Circular shift (rad): <output id="pv" for="phase"></output></label><input id="phase" type="range" min="-3.14" max="3.14" value="0" step="0.01">
 <p>Circular mutual information: <output id="mi" for="rho phase" aria-live="polite"></output> nats. Moving the band changes its location, not its mutual information.</p></div></div></section>
-<section><h2>What remains unverified</h2><p>The tightly coupled four-arm comparison, real-data phase calibration, native latency target and alpine validation are not part of this release. No raw trajectories or per-satellite measurements are distributed.</p></section>
+<section><h2>What remains unverified</h2><p>The four-arm comparison and native audit are reported separately. The strict recorded parity threshold did not pass, and alpine transfer is not verified. No raw trajectories or per-satellite measurements are distributed.</p></section>
 <footer>Dataset: <a href="https://github.com/IPNL-POLYU/UrbanNavDataset#dataset-1-urbannav-tk-20181219">PolyU UrbanNav Tokyo</a> · Aggregate-only research release</footer></main>
 <script>
 "use strict";

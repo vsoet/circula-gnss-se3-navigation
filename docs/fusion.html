@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Circula four-arm navigation study</title>
+<style>:root{color-scheme:dark;--fg:#eff7fa;--bg:#0d1b1e;--line:#2a454b;--accent:#87e7bf;--muted:#aec4ca}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);margin:0;font:17px/1.55 system-ui,sans-serif}
+main{width:min(100% - 36px,950px);margin:auto}header{padding:50px 0 30px}h1{font-size:clamp(2.2rem,6vw,4.4rem);letter-spacing:-.05em;line-height:1.03;margin:.3em 0}
+h2{font-size:1.65rem;margin:0 0 14px}header p{font-size:1.15rem}p{max-width:72ch}a{color:var(--accent)}nav{display:flex;gap:16px;flex-wrap:wrap}
+small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em}section{border-top:1px solid var(--line);padding:26px 0}.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:520px}th,td{border-bottom:1px solid var(--line);padding:.6em;text-align:right}th:first-child,td:first-child{text-align:left}
+.chart{border:1px solid var(--line);border-radius:12px;padding:16px;background:#14282b;margin-top:16px}.barrow{display:grid;grid-template-columns:88px 1fr 74px;gap:8px;align-items:center;margin:.4em 0}.track{background:#0d1b1e;height:12px;border-radius:10px}.fill{height:100%;background:#87e7bf;border-radius:10px}
+label,select{display:inline-block}select{margin-left:.4em;max-width:100%;padding:.35em;border:1px solid var(--line);background:var(--bg);color:var(--fg)}footer{padding:20px 0 42px;color:var(--muted)}</style></head>
+<body><main><header><small>GNSS / IMU · Offline ground navigation</small><h1>Circula did not beat the robust baseline</h1>
+<p>Four estimators, the same sensor inputs. Across Tokyo and a separate LUCOOP drive, the circular dependence gate did not demonstrate a repeatable reduction in position error over Huber.</p>
+<nav><a href="./">Wheel/gyro fallback &amp; torus explorer</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="fusion-results.json">Aggregate JSON</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Reproduction</a></nav></header>
+<section><h2>Matched horizontal p95 (metres)</h2><div class="scroll" tabindex="0" aria-label="Full comparison table"><table><thead><tr><th>Recorded segment</th><th>Epochs</th><th>Nominal</th><th>Huber</th><th>Marginal</th><th>Circula</th></tr></thead><tbody>
+<tr><td>Odaiba · development</td><td>379</td><td>7.45</td><td>5.04</td><td>5.27</td><td>5.17</td></tr>
+<tr><td>Shinjuku · same campaign</td><td>297</td><td>52.32</td><td>53.88</td><td>54.48</td><td>54.47</td></tr>
+<tr><td>LUCOOP · independent day</td><td>678</td><td>22.64</td><td>20.55</td><td>20.71</td><td>20.51</td></tr></tbody></table></div>
+<p>On LUCOOP the paired Circula minus Huber p95 difference was −0.04 m. The exploratory window-resampling interval was [−0.67, +1.18] m. Circula's 3D RMSE was 24.80 m versus Huber's 24.31 m.</p>
+<div class="chart"><label for="drive">Show dataset:</label><select id="drive"><option value="lu">LUCOOP independent day</option><option value="shin">Shinjuku same campaign</option><option value="oda">Odaiba development</option></select>
+<div id="bars" aria-live="polite"></div></div></section>
+<section><h2>What failed and what passed</h2><p><strong>Geometry and outages.</strong> Shinjuku Huber p95 was 152 m in 72 poor-geometry epochs, compared with 53 m otherwise. Its pure inertial outage-end horizontal p95 was 438 m at 30 seconds and 1,067 m at 60 seconds.</p>
+<p><strong>Native checks.</strong> The C++ numerical slices met 35 µs at the median in the direct benchmark; p99 exceeded the threshold and this is not full-replay timing. All 2,496 real shadow corrections returned, but the strict 10⁻¹² absolute parity target did not pass.</p>
+<p><strong>Scope.</strong> No alpine holdout was verified. No live signal, spoofing, navigation-integrity, or deployment claims are made. Raw data and per-epoch traces are not part of the release.</p></section>
+<footer>Data: <a href="https://github.com/IPNL-POLYU/UrbanNavDataset">UrbanNav</a> and <a href="https://data.uni-hannover.de/dataset/lucoop-leibniz-university-cooperative-perception-and-urban-navigation-dataset">LUCOOP</a>.</footer></main>
+<script>"use strict";
+const outcomes={lu:[22.64,20.55,20.71,20.51],shin:[52.32,53.88,54.48,54.47],oda:[7.45,5.04,5.27,5.17]};
+const names=['Nominal','Huber','Marginal','Circula'];
+const drive=document.getElementById('drive'),bars=document.getElementById('bars');
+function update(){
+ bars.textContent='';
+ for(const [i,v] of outcomes[drive.value].entries()){
+ const row=document.createElement('div');row.className='barrow';
+ const label=document.createElement('span');label.textContent=names[i];
+ const track=document.createElement('div');track.className='track';track.setAttribute('aria-hidden','true');
+ const fill=document.createElement('div');fill.className='fill';fill.style.width=(v/60*100)+'%';track.append(fill);
+ const out=document.createElement('span');out.textContent=v.toFixed(2)+' m';row.append(label,track,out);bars.append(row);
+ }
+}
+drive.addEventListener('change',update);update();
+</script></body></html>

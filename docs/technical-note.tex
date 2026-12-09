@@ -7,7 +7,7 @@
 \begin{document}
 \begin{center}
 {\LARGE\bfseries Navigation through GPS gaps}\\[4pt]
-{\large A frozen planar wheel--gyro replay on UrbanNav Tokyo}\\[6pt]
+{\large UrbanNav Tokyo and LUCOOP: fallback and four-arm fusion}\\[6pt]
 Technical note \quad December 2026
 \end{center}
 
@@ -48,9 +48,7 @@ signal. An exact receiver-time match is mandatory.
 The GPS fit and every outage arm use the same input fixes and timing mask.
 A GPS-only initialization refuses epochs lacking a suitable pair of fixes.
 No freeze-time claim is made for carrier ambiguities, recovered vertical
-position, or extrapolation in stationary windows. The expected project scope
-also includes real-data phase calibration, an invariant fusion estimator and
-native latency evidence; those remain unverified.
+position, or extrapolation in stationary windows. The second half of this note reports a separate four-estimator fusion comparison.
 \newpage
 \section*{Planar integration and locked evaluation}
 In a locally horizontal frame, let $p=(x,y)$, yaw $\psi$, wheel speed $v$,
@@ -146,9 +144,150 @@ availability, and preserve a new holdout for the four-arm study.
 The website's heatmap illustrates the density above; it is not a calibrated
 or recorded residual plot.
 
-\section*{Release status}
-This release supports a bounded, reproducible ground-vehicle fallback result.
-A 15-state invariant estimator, real carrier-phase dependence calibration,
-cross-day and alpine datasets, and the C++ allocation/parity/timing audit
-have not been established. No performance or safety guarantee is implied.
+\section*{Separation of evidence}
+The planar study and mathematical explorer are distinct from the tightly
+coupled estimator evaluated below.
+
+\newpage
+\section*{Right-error GNSS/IMU fusion}
+Let $X=(R,v,p)\in{\rm SE}_2(3)$ have product
+$(R,v,p)(S,u,q)=(RS,v+Ru,p+Rq)$. Rotation maps body vectors into
+local Cartesian coordinates. The right-invariant error is
+$X_{\rm true}\widehat X^{-1}$, with infinitesimal coordinates
+$(\delta\theta,\delta v,\delta p)$. The filter adds body-frame gyro and
+accelerometer biases; it is not a fully group-affine biased system.
+Under constant local gravity $g$, the deterministic first-order errors obey
+\begin{align*}
+\dot{\delta\theta}&=-R\delta b_g,\\
+\dot{\delta v}&=[g]_\times\delta\theta-[v]_\times R\delta b_g-R\delta b_a,\\
+\dot{\delta p}&=\delta v-[p]_\times R\delta b_g .
+\end{align*}
+These follow by differentiating the right-invariant error with the same
+measured IMU inputs. SO(3) integration gives exact nominal rotation,
+velocity and position for constant body inputs over each sample interval.
+Covariance uses midpoint linearization, a second-order transition,
+positive-semidefinite trapezoidal process noise, Joseph correction and
+a left-Jacobian reset. Finite-difference tests check the chosen error chart.
+See \href{https://arxiv.org/abs/2003.03908}{Barrau and Bonnabel} for
+extended-pose error propagation.
+
+\section*{Code, carrier and reweighting}
+The antenna position $q=p+R\ell$ has right-error Jacobian
+$(-[q]_\times,0,I,0,0)$. For each measurement block, orthonormal
+Helmert contrasts $D$ eliminate one common clock term:
+$D\mathbf 1=0$, $DD^\top=I$. With weights $w_i$, the measurement
+covariance after contrast is $D\,{\rm diag}(\sigma_i^2/w_i)D^\top$.
+It is not generally diagonal.
+
+Time differences across adjacent tracked epochs cancel fixed carrier
+ambiguities. Cloning the previous antenna with Jacobian $J$ retains
+$JPJ^\top$ and cross-covariance $PJ^\top$ for this difference.
+Pairs do not overlap, so adjacent phase differences never reuse the
+same carrier sample. The research implementation assumes conditionally
+independent code and carrier measurement noise and respects indicated
+loss of lock; neither assumption guarantees integrity. Raw timestamps
+are proxies for availability, not receiver-delivery measurements.
+
+Four variants share sensor inputs and initial states. The variants
+are nominal, Huber, Huber plus marginal circular weights, and the
+same with an extra pairwise circula compatibility penalty. Empirical
+ranks condition on elevation and signal strength when populated; a
+pooled fallback handles missing signal strength. Near/far wrapped-Cauchy
+fits use only Odaiba calibration. The pairwise compatibility score
+is not a pointwise estimate of conditional mutual information.
+
+\newpage
+\section*{Frozen recorded-data results}
+Horizontal p95 position error on identical scored epochs:
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Drive & Epochs & Nominal & Huber & Marginal & Circula\\
+\midrule
+Odaiba (development) & 379 & 7.45 & 5.04 & 5.27 & 5.17\\
+Shinjuku (same campaign) & 297 & 52.32 & 53.88 & 54.48 & 54.47\\
+LUCOOP Vehicle 1 (independent day) & 678 & 22.64 & 20.55 & 20.71 & 20.51\\
+\bottomrule
+\end{tabular}
+\end{center}
+Units are metres. The first 300 s of Odaiba were used for calibration.
+Shinjuku is a camera/receiver campaign transfer, not an independent day.
+LUCOOP is a distinct city, day and sensor stack. There the paired p95
+difference (Circula minus Huber) was $-0.04$ m, with an exploratory
+34-window resampling interval of $[-0.67,+1.18]$ m. Its 3D RMSE worsened
+from 24.31 to 24.80 m and its endpoint p95 from 16.69 to 17.60 m.
+There is no evidence of a repeatable benefit over Huber.
+
+\section*{Geometry and observed drift}
+In Shinjuku, 72 of 297 scored epochs were rank deficient or had PDOP
+above 8. Huber horizontal p95 was 151.95 m there, versus 52.79 m
+elsewhere. Huber/Circula 3D RMSE was 53.67/53.95 m; horizontal p99
+163.44/167.62 m; vertical p95 99.54/97.71 m; heading RMSE
+51.92/51.99 degrees. Inertial-only outage-end Huber horizontal p95 was
+438 m (13 paired 30 s windows) and 1,067 m (10 paired 60 s windows).
+The separate planar wheel/gyro result uses extra wheel observations and
+is not a fifth arm.
+
+\section*{Data and limits}
+LUCOOP Vehicle 1 uses SAP1 virtual base data, measured sensor
+transforms and the provider's ICP platform reference. The UTM/ECEF row
+consistency check gave 0.53 mm p95; it verifies row alignment, not reference
+accuracy. The first broadcast archive had missing transmission-time
+sentinels and no positions were scored; the Scripps archive provided
+the required field without any estimator change.
+
+No suitable public alpine holdout was verified. No live RF or spoofing
+tests were performed. Receiver delivery, absolute attitude and operational
+integrity are outside what the present data can establish.
+
+\newpage
+\section*{Native numerical audit}
+The C++17/Eigen direct benchmark uses bounded active measurements and fixed
+state capacity. A shared Linux Xeon host ran 50,000 calls per case after
+1,000 warmups. The linear tests checked Eigen allocations and ordinary
+C++ allocation; they do not cover interpreter or all system allocation.
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+Numerical slice & Width & p50 ($\mu$s) & p95 ($\mu$s) & p99 ($\mu$s)\\
+\midrule
+Linear, 24 observations & 15 & 21.71 & 33.56 & 83.93\\
+Linear, 24 observations & 18 & 22.42 & 43.70 & 99.47\\
+Pose prototype, 6 observations & 15 & 10.93 & 11.71 & 49.00\\
+Pose prototype, 6 observations & 18 & 11.66 & 12.53 & 50.10\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Synthetic NumPy parity passed on 384 updates per state width. The recorded
+Windows shadow audit returned from every solve (2,496 calls), but failed
+the $10^{-12}$ absolute gate. Maximum 15-state correction/covariance
+differences were $3.85\times10^{-8}/1.30\times10^{-5}$; 18-state
+differences were $2.25\times10^{-5}/3.17\times10^{-4}$. These elementwise
+statistics mix units. The aggregate JSON also provides scale-normalized
+results. The nonlinear native prototype lacks full independent parity:
+none of these numerical timings is end-to-end real-data latency.
+
+\section*{Decision}
+Retain Huber as the reference and keep Circula experimental. The
+urban study and benign outage evaluation are reproducible; native
+recorded-data parity and alpine transfer are not release passes.
+The work is an offline civilian research result, not an integrity guarantee.
+
+\section*{Reproduction}
+\small
+\begin{verbatim}
+python -B -m unittest discover -s tests -v
+python -B -m cgnss.tokyo_fusion TOKYO --include-campaign
+python -B -m cgnss.tokyo_stress TOKYO
+python -B -m cgnss.lucoop_fusion LUCOOP_REPLAY TOKYO
+python -B -m cgnss.lucoop_intervals LUCOOP_REPLAY TOKYO
+python -B -m cgnss.native_validate TOKYO NATIVE_DLL --include-campaign
+\end{verbatim}
+\normalsize
+The repository lists native build commands and archive provenance. Only
+aggregate statistics are distributed. Data remain with
+\href{https://github.com/IPNL-POLYU/UrbanNavDataset}{UrbanNav} and
+\href{https://data.uni-hannover.de/dataset/lucoop-leibniz-university-cooperative-perception-and-urban-navigation-dataset}{LUCOOP}.
 \end{document}
