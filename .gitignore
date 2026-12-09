@@ -1,0 +1,10 @@
+/data/
+/results/private/
+/configs/local/
+/.venv/
+__pycache__/
+*.obs
+*.rnx
+*.bag
+*.zip
+*.gt
