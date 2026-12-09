@@ -43,7 +43,7 @@ class PhaseCalibration:
     def pit(self,a,elev,cn0):
         u=np.empty(len(a))
         for i,v in enumerate(wrap(a)):
-            b=self.bins[self.band(elev[i],cn0[i])]
+            b=self.bins[self.band(elev[i],cn0[i])] if np.isfinite(cn0[i]) else self.pooled
             if len(b)<40:b=self.pooled
             lo=np.searchsorted(b,v,'left')
             hi=np.searchsorted(b,v,'right')

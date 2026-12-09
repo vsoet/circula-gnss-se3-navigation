@@ -17,7 +17,7 @@ import numpy as np
 from .coverage import NS, GPS_UNIX_OFFSET, gps_fields_to_utc_ns, ns_decimal
 from .fusion import (block, clock_center_phase, clone_antenna, fit_phase,
                      propagate_joint, range_geometry, update_local)
-from .se23 import State, position_jacobian
+from .se23 import State, ZERO, position_jacobian
 from .tokyo_planar import C, GPS_UTC, eligible_record, records, recv_position
 from .tokyo_planar import read_reference, solve_consensus
 
@@ -59,9 +59,10 @@ def readobs(path):
                 elif active:gps+=line[:60].split()
             elif label=="TIME OF FIRST OBS":scale=line[:60].split()[-1]
             elif label=="END OF HEADER":break
-        if scale!="GPS" or count!=len(gps) or not {"C1C","L1C","S1C"}<=set(gps):
+        if scale!="GPS" or count!=len(gps) or not {"C1C","L1C"}<=set(gps):
             raise ValueError("unsupported observation header")
-        i,j,k=[3+16*gps.index(name) for name in ("C1C","L1C","S1C")]
+        i,j=[3+16*gps.index(name) for name in ("C1C","L1C")]
+        k=3+16*gps.index("S1C") if "S1C" in gps else None
         results={}
         for line in f:
             if not line.strip():continue
@@ -69,7 +70,13 @@ def readobs(path):
                 raise ValueError("invalid satellite-count boundary")
             fields=line[1:].split()
             flag,count=map(int,fields[6:8])
-            if flag!=0:raise ValueError("special epoch flag not supported in this replay")
+            if flag==4:
+                labels=[next(f)[60:].strip() for _ in range(count)]
+                if any(label!="GLONASS SLOT / FRQ #" for label in labels):
+                    raise ValueError("header event could change GPS interpretation")
+                continue
+            if flag!=0:
+                raise ValueError("special epoch flag not supported in this replay")
             t=gps_fields_to_utc_ns(fields,GPS_UTC)
             obs={}
             for _ in range(count):
@@ -80,7 +87,7 @@ def readobs(path):
                 phase_text=rec[j:j+14].strip()
                 lli=int(rec[j+14:j+15].strip() or "0")
                 phase=float(phase_text) if phase_text and not lli&3 else np.nan
-                snr=float(rec[k:k+14].strip() or "0")
+                snr=float(rec[k:k+14].strip() or "0") if k is not None else np.nan
                 lab="G"+rec[1:3].replace(" ","0")
                 if lab in obs:raise ValueError("duplicate satellite record")
                 obs[lab]=(code,phase,snr)
@@ -89,8 +96,8 @@ def readobs(path):
     return results
 
 
-def tape(site):
-    bp=site/"base_trimble.obs"
+def tape(site, *, rover_path=None, base_path=None, nav_path=None):
+    bp=site/"base_trimble.obs" if base_path is None else base_path
     with bp.open(encoding="ascii") as f:
         anchor=np.array(next([float(v) for v in line[:60].split()] for line in f
                              if line[60:].strip()=="APPROX POSITION XYZ"))
@@ -98,8 +105,8 @@ def tape(site):
     lat=atan2(anchor[2],np.hypot(anchor[0],anchor[1]))
     u=sin(lat);v=cos(lat);a=sin(lon);b=cos(lon)
     basis=np.array([[-a,b,0],[-u*b,-u*a,v],[v*b,v*a,u]])
-    base,rover=readobs(bp),readobs(site/"rover_trimble.obs")
-    nav=records(site/"base.nav")
+    base,rover=readobs(bp),readobs(site/"rover_trimble.obs" if rover_path is None else rover_path)
+    nav=records(site/"base.nav" if nav_path is None else nav_path)
     def sig(rec):
         _,toe,_,x=rec
         return toe,tuple(x[0]+x[1]+x[2]+x[3])
@@ -207,9 +214,9 @@ def huber(raw,scale,level):
     return np.clip(level*scale/np.maximum(v,level*scale),.015,1.)
 
 
-def measurement(x,P,clone,previous,e,mode,fit):
-    p=x.p
-    J=position_jacobian(x)
+def measurement(x,P,clone,previous,e,mode,fit,lever=ZERO):
+    p=x.p+x.R@lever
+    J=position_jacobian(x,lever)
     mats=[]; vec=[]; noise=[]
     phase=None
     if clone is not None and previous is not None and e.t-previous.t==NS:
@@ -243,7 +250,7 @@ def measurement(x,P,clone,previous,e,mode,fit):
     return new,Q,ok,phase is not None and ok
 
 
-def replay_window(ep,imu,initial,start,end,mode,fit):
+def replay_window(ep,imu,initial,start,end,mode,fit,*,lever=ZERO,mask=None,telemetry=None):
     times,gyro,accel,_=imu
     i=int(np.searchsorted(times,start,side="right"))-1
     x,P=initial,np.diag(START_VARIANCE)
@@ -259,18 +266,22 @@ def replay_window(ep,imu,initial,start,end,mode,fit):
             x,P=propagate_joint(x,P,gyro[i],accel[i],(stop-t)/NS,NOISE,G)
             t=stop
             if i+1<len(times) and t==int(times[i+1]):i+=1
+        available=mask is None or not mask(T)
         if k>0:
-            x,P,ok,phase=measurement(x,P,clone,previous,epoch,mode,fit)
+            ok=phase=False
+            if available:
+                x,P,ok,phase=measurement(x,P,clone,previous,epoch,mode,fit,lever)
             counters+=int(ok),int(phase)
             if not np.all(np.isfinite(x.p)) or np.linalg.norm(x.p-initial.p)>20000:
                 return estimates,counters
             estimates[t]=x.p.copy()
+            if telemetry is not None: telemetry(t,x,P,ok,phase)
         P=P[:15,:15].copy()
         clone=previous=None
         # Only nonoverlapping one-second pairs use phase; successive increments
         # would otherwise reuse measurement noise and need a larger state.
-        if (T//NS)%2==0:
-            clone,P=clone_antenna(x,P)
+        if available and (T//NS)%2==0:
+            clone,P=clone_antenna(x,P,lever)
             previous=epoch
     return estimates,counters
 
