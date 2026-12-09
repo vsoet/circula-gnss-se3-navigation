@@ -68,3 +68,26 @@ evidence. The archive does not expose original packet delivery times. Begin
 with exact-time Trimble at Odaiba; keep Shinjuku reference positions untouched
 during estimator development and evaluate gaps as well as available fixes.
 No position was estimated in this screen.
+
+### Odaiba geometry and continuity (development only)
+
+The GPS L1 screen retains 913 of 1,240 exact logged receiver pairs. The longest
+spacing between retained pairs is 45 s (44 missing 1 Hz ticks within that gap).
+Only 865 of 1,237 one-second links retain at least four of the **same** screened
+satellites at both ends. Common measurements at adjacent endpoints do not
+certify an uninterrupted carrier lock. Treat gaps and indicated slips as
+arc boundaries, not as evidence of continued ambiguity validity.
+
+As a geometry diagnostic only, I evaluated [IS-GPS-200N, Table 20-IV](https://archive.gps.gov/technical/icwg/IS-GPS-200N.pdf#page=125)
+at observation time and formed equal-weight line-of-sight rows with a clock
+column using the base RINEX header position. I did not use rover truth,
+estimate a rover position, or correct this rough geometry calculation for
+signal transit time. Across 913 epochs the position dilution of precision
+(PDOP) was 2.50 median, 6.54 at p95, and 154.62 at maximum; 33 were above 10.
+Do not use those figures as an elevation-weighted or carrier-phase error model.
+Keep the coverage denominator fixed and report errors jointly with availability;
+selecting only the good epochs would conceal important failure cases.
+
+Next: a code-only differential baseline with explicit clock elimination and
+truth-independent initialization. Compare it with a robust code baseline on
+the same epochs before estimating carrier ambiguities or fitting a circular gate.

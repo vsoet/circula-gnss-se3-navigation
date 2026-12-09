@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Circula Navigation | Tokyo replay</title>
+<style>
+:root{color-scheme:dark;--ink:#eff7fa;--muted:#aec4ca;--line:#2a454b;--panel:#14282b;--bg:#0d1b1e;--accent:#87e7bf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}main{width:min(100% - 36px,980px);margin:0 auto}header{padding:68px 0 28px}h1{font-size:clamp(2.45rem,7vw,4.7rem);letter-spacing:-.06em;line-height:1.02;margin:.15em 0 .35em;max-width:13ch}p{max-width:72ch}h2{font-size:1.8rem;line-height:1.15}small,.muted{color:var(--muted)}small{letter-spacing:.09em;text-transform:uppercase}a{color:var(--accent)}section{padding:26px 0;border-top:1px solid var(--line)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stat{border:1px solid var(--line);background:var(--panel);padding:16px;border-radius:12px}.stat b{font-size:1.9rem;display:block;color:var(--accent);line-height:1.2}nav{display:flex;gap:15px;flex-wrap:wrap}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:515px}th,td{text-align:right;padding:8px 12px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}.explore{display:grid;grid-template-columns: minmax(220px,1.2fr) 1fr;gap:24px;align-items:center}.plot{position:relative;padding:0 0 22px 20px}canvas{display:block;width:100%;height:auto;border:1px solid #587b78;border-radius:3px}.xlabel{position:absolute;bottom:-4px;left:20px;right:0;text-align:center}.ylabel{position:absolute;top:50%;left:-2px;transform:rotate(-90deg)}label{display:block;margin:14px 0 2px}input{width:100%;accent-color:var(--accent)}output{font-variant-numeric:tabular-nums;color:var(--accent)}footer{color:var(--muted);margin:30px 0 48px}@media(max-width:630px){header{padding-top:45px}.stats,.explore{grid-template-columns:1fr}}
+</style></head><body><main><header>
+<small>Civilian ground-vehicle research · Tokyo UrbanNav</small>
+<h1>Navigation through GPS gaps</h1>
+<p>How much can a wheel-speed sensor and a gyroscope recover during an outage? A frozen replay answers that question on Shinjuku. The Circula filter is a separate, unvalidated research extension.</p>
+<nav><a href="technical-note.pdf">Technical note (PDF)</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Code &amp; protocol</a><a href="tokyo-planar-results.json">Aggregate results</a></nav>
+<div class="stats"><div class="stat"><b>127 → 28 m</b>30 s median vs constant velocity</div><div class="stat"><b>93 m</b>30 s wheel/gyro p95</div><div class="stat"><b>13</b>Paired 30 s endpoints</div></div></header>
+<section><h2>What held up on Shinjuku</h2><p>Each arm started from the same GPS fixes. The gyro sign and bias were calibrated on Odaiba only. All numbers below are horizontal endpoint error in metres.</p>
+<div class="scroll"><table><thead><tr><th>Masked GPS</th><th>Pairs</th><th>Hold median</th><th>Velocity median</th><th>Wheel/gyro median</th><th>Wheel/gyro p95</th></tr></thead><tbody><tr><td>10 s</td><td>20</td><td>48.45</td><td>28.93</td><td>6.99</td><td>55.69</td></tr><tr><td>30 s</td><td>13</td><td>94.46</td><td>126.73</td><td>27.65</td><td>93.47</td></tr><tr><td>60 s</td><td>11</td><td>173.73</td><td>246.56</td><td>37.19</td><td>152.09</td></tr></tbody></table></div>
+<p class="muted">These are simulated outages on one recorded drive, selected for motion and available starting fixes. P95 is descriptive with so few windows. No claim of continuous coverage, validated tail suppression, or real-time deployment.</p></section>
+<section><h2>Circular dependence explorer</h2><p>This is a mathematical illustration. It contains no recorded traces and is not fitted to the Tokyo data. Each axis is a wrapped phase from 0 to 2π. Brighter cells show larger joint density relative to independence.</p>
+<div class="explore"><div class="plot"><span class="ylabel" aria-hidden="true">v</span><canvas id="plot" width="340" height="340" role="img" aria-label="Illustrative wrapped Cauchy joint density"><p>Adjust the sliders to see changes in circular mutual information.</p></canvas><span class="xlabel" aria-hidden="true">u</span></div><div>
+<label for="rho">Concentration: <output id="rv" for="rho"></output></label><input id="rho" type="range" min="0" max="0.95" value="0.60" step="0.01">
+<label for="phase">Circular shift (rad): <output id="pv" for="phase"></output></label><input id="phase" type="range" min="-3.14" max="3.14" value="0" step="0.01">
+<p>Circular mutual information: <output id="mi" for="rho phase" aria-live="polite"></output> nats. Moving the band changes its location, not its mutual information.</p></div></div></section>
+<section><h2>What remains unverified</h2><p>The tightly coupled four-arm comparison, real-data phase calibration, native latency target and alpine validation are not part of this release. No raw trajectories or per-satellite measurements are distributed.</p></section>
+<footer>Dataset: <a href="https://github.com/IPNL-POLYU/UrbanNavDataset#dataset-1-urbannav-tk-20181219">PolyU UrbanNav Tokyo</a> · Aggregate-only research release</footer></main>
+<script>
+"use strict";
+const rho=document.getElementById('rho'),phase=document.getElementById('phase');
+function render(){
+ const r=Number(rho.value),a=Number(phase.value),tau=2*Math.PI;
+ document.getElementById('rv').value=r.toFixed(2);
+ document.getElementById('pv').value=a.toFixed(2);
+ document.getElementById('mi').value=(-Math.log1p(-r*r)).toFixed(3);
+ const c=document.getElementById('plot'),g=c.getContext('2d');
+ const size=85, step=c.width/size;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const d=tau*((x+.5)/size-(1-(y+.5)/size))-a;
+  const den=(1-r)*(1-r)+4*r*Math.sin(d/2)**2;
+  const ratio=(1-r*r)/den;
+  const w=Math.min(1,Math.log1p(ratio)/Math.log(40));
+  g.fillStyle='rgb('+Math.round(20+153*w)+','+Math.round(42+209*w)+','+Math.round(49+151*w)+')';
+  g.fillRect(x*step,y*step,step,step);
+ }
+}
+rho.addEventListener('input',render);phase.addEventListener('input',render);render();
+</script></body></html>

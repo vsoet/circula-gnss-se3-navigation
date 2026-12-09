@@ -1,0 +1,154 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,hyperref}
+\hypersetup{colorlinks=true,urlcolor=blue}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Navigation through GPS gaps}\\[4pt]
+{\large A frozen planar wheel--gyro replay on UrbanNav Tokyo}\\[6pt]
+Technical note \quad December 2026
+\end{center}
+
+\section*{Result in brief}
+On the Shinjuku spatial holdout, a planar wheel-speed and yaw-rate fallback
+reduced median horizontal endpoint error from 126.73 m (constant velocity) to
+27.65 m over 13 prescribed 30 s GPS outages. The 95th percentile was still
+93.47 m. This is a replay of selected moving windows from one drive with
+artificially withheld GPS, not validation of a tightly coupled receiver or
+of the Circula filter.
+
+\section*{Measurement model and quality screens}
+For common satellite $j$, the measured difference $z_j$ is the recorded
+rover C1C code range minus the simultaneous base C1C code range. An epoch fit
+uses
+\[
+ z_j=\|p-s_{r,j}\|-\|p_b-s_{b,j}\|+\delta + \epsilon_j .
+\]
+Here $\delta$ is a free relative receiver clock term in metres, and $p_b$
+is the base's RINEX header position. Satellite positions are evaluated using
+broadcast ephemerides at each link's approximate transmission time and
+rotated to the receive-time Earth-fixed frame. Differential propagation
+terms and remaining modelling error are absorbed into $\epsilon_j$.
+The included code is experimental, not a traceable GPS measurement standard.
+
+The supplied mixed navigation file contained duplicate orbit fingerprints
+under different labels. In the exploratory Odaiba audit, the largest
+conflict was confirmed against an independent postprocessed IGS orbit.
+The baseline replay excludes a conflicted fingerprint under both labels,
+beginning only after the two broadcast times plus a one-second margin.
+This is a proxy for availability, not proof of real packet receipt.
+Initial GPS fixes require at least six common code signals. Four-signal
+hypotheses must be nondegenerate; the selected consensus is refit on at least
+five inliers within an 8 m range-residual band, with at most one excluded
+signal. An exact receiver-time match is mandatory.
+
+\section*{Why a fallback is not a full estimator}
+The GPS fit and every outage arm use the same input fixes and timing mask.
+A GPS-only initialization refuses epochs lacking a suitable pair of fixes.
+No freeze-time claim is made for carrier ambiguities, recovered vertical
+position, or extrapolation in stationary windows. The expected project scope
+also includes real-data phase calibration, an invariant fusion estimator and
+native latency evidence; those remain unverified.
+\newpage
+\section*{Planar integration and locked evaluation}
+In a locally horizontal frame, let $p=(x,y)$, yaw $\psi$, wheel speed $v$,
+and calibrated yaw rate $\omega$. On a sample interval of duration $h$,
+\[
+  \Delta p = v h\,\mathrm{sinc}(\omega h/2)
+  \begin{pmatrix}\cos(\psi+\omega h/2)\\ \sin(\psi+\omega h/2)\end{pmatrix},
+  \qquad \psi^+=\psi+\omega h .
+\]
+This follows by integrating the rotating unit heading over the interval,
+and the straight-line limit holds at zero yaw rate. The replay keeps
+left-endpoint samples only while at most 100 ms old. It never uses future
+gyro or wheel values to fill gaps.
+
+Only the first 300 s of Odaiba determined the yaw sign and a stationary
+gyro bias. Evaluation starts after the first 300 s of each drive. A window
+requires two GPS-only fixes exactly 4 s apart and 8--72 m of horizontal
+displacement. No reference position or attitude initializes an arm. The
+Shinjuku windows are selected before reading its reference positions.
+All arms are scored against the exact reference endpoint in the same
+local plane. Nonoverlap is enforced within each duration, not across
+durations. The holdout is a new drive from the \emph{same campaign}, not an
+independent date.
+
+\section*{Paired horizontal endpoint errors}
+Distances in metres. Each cell is median / p95. RMSE and the method order
+are in the aggregate JSON. With 11--20 windows on Shinjuku, tail estimates
+are descriptive.
+\begin{center}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Drive & Gap & $n$ & Hold position & Const.\ velocity & Wheel / gyro\\
+\midrule
+Odaiba & 10 s & 32 & 82.9 / 127.2 & 20.8 / 84.0 & 3.5 / 27.4 \\
+Odaiba & 30 s & 15 & 168.6 / 358.4 & 183.2 / 303.1 & 8.5 / 52.3 \\
+Odaiba & 60 s & 8 & 380.3 / 567.0 & 344.6 / 650.8 & 17.9 / 82.7 \\
+Shinjuku & 10 s & 20 & 48.4 / 105.3 & 28.9 / 128.1 & 7.0 / 55.7 \\
+Shinjuku & 30 s & 13 & 94.5 / 224.8 & 126.7 / 317.9 & 27.6 / 93.5 \\
+Shinjuku & 60 s & 11 & 173.7 / 323.3 & 246.6 / 461.8 & 37.2 / 152.1 \\
+
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Limitations and reproducibility}
+Wheel odometry adds an extra measured input; it is not a like-for-like
+comparison of two GPS-only algorithms. Starts are selected for usable
+heading and measurements, so the table does not measure total availability.
+Remaining errors can reflect bad starting positions, heading error, wheel
+slip, or model and reference mismatch. Run the frozen replay with
+\texttt{python -m cgnss.tokyo\_planar TOKYO\_ROOT --include-holdout}.
+The \href{https://github.com/IPNL-POLYU/UrbanNavDataset}{dataset stays with its provider}.
+No raw measurements or tracks are included.
+\newpage
+\section*{Circula: mathematical reference, not a fitted result}
+Let $u,v$ lie on the circle, with density measured relative to the product
+of uniform circle measures. For $0\le r<1$ and shift $a$, the wrapped-Cauchy
+circula is
+\[
+  c(u,v)=\frac{1-r^2}{1-2r\cos(u-v-a)+r^2}.
+\]
+The Poisson-kernel expansion $c=1+2\sum_{k=1}^{\infty}
+r^k\cos(k(u-v-a))$ has mean one in either coordinate and is positive.
+It therefore gives uniform marginals. At fixed $r<1$ the relevant series
+are absolutely convergent. Write $d=u-v-a$ and use
+$\log(1-2r\cos d+r^2)=-2\sum_{k\ge1}r^k\cos(kd)/k$.
+Under the joint model, $\mathbb{E}[\cos(kd)]=r^k$. Thus the mutual information
+in nats is
+\[
+ I(U;V)=\mathbb{E}[\log c(U,V)]
+       =\log(1-r^2)+2\sum_{k\ge1}\frac{r^{2k}}{k}
+       =-\log(1-r^2).
+\]
+This population quantity differs from an individual pair's log-density
+score. Estimating $r$ on a regime mixture also does not recover the
+conditional mutual information of its component regimes.
+
+\section*{Shared error and fair comparisons}
+Double differences with shared reference satellite $q$ use
+$e_j-e_q$. Even if the single-difference errors $e$ have independent
+variances $v_j$, their transformed covariance is
+\[
+ R_{\mathrm{DD}}=D\,\mathrm{diag}(v)\,D^\top,\qquad
+ (R_{\mathrm{DD}})_{ij}=v_i\mathbf 1\{i=j\}+v_q .
+\]
+Therefore apparent phase dependence is not automatically excess multipath
+dependence. A fair comparison first gives every method the shared-reference
+covariance and consistent cycle-slip resets. Then keep the same dynamics,
+noise and measurements for the nominal, robust, marginal circular and joint
+circular updates. Fit only on development data, report both accuracy and
+availability, and preserve a new holdout for the four-arm study.
+The website's heatmap illustrates the density above; it is not a calibrated
+or recorded residual plot.
+
+\section*{Release status}
+This release supports a bounded, reproducible ground-vehicle fallback result.
+A 15-state invariant estimator, real carrier-phase dependence calibration,
+cross-day and alpine datasets, and the C++ allocation/parity/timing audit
+have not been established. No performance or safety guarantee is implied.
+\end{document}
