@@ -9,7 +9,7 @@ table{border-collapse:collapse;width:100%;min-width:520px}th,td{border-bottom:1p
 label,select{display:inline-block}select{margin-left:.4em;max-width:100%;padding:.35em;border:1px solid var(--line);background:var(--bg);color:var(--fg)}footer{padding:20px 0 42px;color:var(--muted)}</style></head>
 <body><main><header><small>GNSS / IMU · Offline ground navigation</small><h1>Circula did not beat the robust baseline</h1>
 <p>Four estimators, the same sensor inputs. Across Tokyo and a separate LUCOOP drive, the circular dependence gate did not demonstrate a repeatable reduction in position error over Huber.</p>
-<nav><a href="./">Wheel/gyro fallback &amp; torus explorer</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="fusion-results.json">Aggregate JSON</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Reproduction</a></nav></header>
+<nav><a href="./">Wheel/gyro fallback &amp; torus explorer</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="fusion-results.json">Aggregate JSON</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Reproduction</a><a href="./#assumptions">Assumptions &amp; sensitivity</a></nav></header>
 <section><h2>Matched horizontal p95 (metres)</h2><div class="scroll" tabindex="0" aria-label="Full comparison table"><table><thead><tr><th>Recorded segment</th><th>Epochs</th><th>Nominal</th><th>Huber</th><th>Marginal</th><th>Circula</th></tr></thead><tbody>
 <tr><td>Odaiba · development</td><td>379</td><td>7.45</td><td>5.04</td><td>5.27</td><td>5.17</td></tr>
 <tr><td>Shinjuku · same campaign</td><td>297</td><td>52.32</td><td>53.88</td><td>54.48</td><td>54.47</td></tr>
