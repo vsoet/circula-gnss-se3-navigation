@@ -7,7 +7,7 @@
 <small>Civilian ground-vehicle research · Tokyo UrbanNav</small>
 <h1>Navigation through GPS gaps</h1>
 <p>How much can a wheel-speed sensor and a gyroscope recover during an outage? A frozen replay answers that question on Shinjuku. Separately, the four-arm fusion study found no consistent benefit from the circular gate over Huber.</p>
-<nav><a href="fusion.html">Four-arm fusion results</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Code &amp; protocol</a><a href="tokyo-planar-results.json">Aggregate results</a></nav>
+<nav><a href="fusion.html">Four-arm fusion results</a><a href="technical-note.pdf">Technical note (PDF)</a><a href="https://github.com/vsoet/circula-gnss-se3-navigation">Code &amp; protocol</a><a href="tokyo-planar-results.json">Aggregate results</a><a href="#assumptions">Assumptions</a></nav>
 <div class="stats"><div class="stat"><b>127 → 28 m</b>30 s median vs constant velocity</div><div class="stat"><b>93 m</b>30 s wheel/gyro p95</div><div class="stat"><b>13</b>Paired 30 s endpoints</div></div></header>
 <section><h2>What held up on Shinjuku</h2><p>Each arm started from the same GPS fixes. The gyro sign and bias were calibrated on Odaiba only. All numbers below are horizontal endpoint error in metres.</p>
 <div class="scroll"><table><thead><tr><th>Masked GPS</th><th>Pairs</th><th>Hold median</th><th>Velocity median</th><th>Wheel/gyro median</th><th>Wheel/gyro p95</th></tr></thead><tbody><tr><td>10 s</td><td>20</td><td>48.45</td><td>28.93</td><td>6.99</td><td>55.69</td></tr><tr><td>30 s</td><td>13</td><td>94.46</td><td>126.73</td><td>27.65</td><td>93.47</td></tr><tr><td>60 s</td><td>11</td><td>173.73</td><td>246.56</td><td>37.19</td><td>152.09</td></tr></tbody></table></div>
@@ -18,6 +18,19 @@
 <label for="phase">Circular shift (rad): <output id="pv" for="phase"></output></label><input id="phase" type="range" min="-3.14" max="3.14" value="0" step="0.01">
 <p>Circular mutual information: <output id="mi" for="rho phase" aria-live="polite"></output> nats. Moving the band changes its location, not its mutual information.</p></div></div></section>
 <section><h2>What remains unverified</h2><p>The four-arm comparison and native audit are reported separately. The strict recorded parity threshold did not pass, and alpine transfer is not verified. No raw trajectories or per-satellite measurements are distributed.</p></section>
+<section id="assumptions" aria-labelledby="assumptions-title">
+<h2 id="assumptions-title">Assumptions and sensitivity</h2>
+<h3>Planar motion and a usable starting fix</h3>
+<p><strong>Why use them:</strong> The wheel-and-gyro pilot approximates a short road segment in a horizontal plane. Starting each paired replay from the same available GPS fix isolates propagation errors from differences in initialization.</p>
+<p><strong>What changes:</strong> Steep grades, wheel slip, or poor starting fixes can weaken that isolation and make the outage errors larger or more variable. The separate 3D fusion study measures a different estimator family and is not a one-factor test of the flat-road approximation. Grade and independent initialization stress tests remain open.</p>
+<h3>Stable circular dependence and representative geometry</h3>
+<p><strong>Why test them:</strong> Wrapped residuals naturally lie on a circle; a joint model could help if residual relationships estimated in development persist across drives. Huber weighting gives a simpler reference that does not require those relationships to persist.</p>
+<p><strong>What changed:</strong> On the independent LUCOOP drive the Circula-minus-Huber horizontal p95 difference was −0.04 m, with an exploratory interval of [−0.67, +1.18] m; 3D RMSE was 24.80 m versus Huber's 24.31 m. On Shinjuku, Huber p95 was 152 m in the poor-geometry subset versus 53 m otherwise. Those descriptive results show the significance of geometry and do not establish a repeatable gain from the dependence gate.</p>
+<h3>Offline masking versus naturally unavailable measurements</h3>
+<p><strong>Why use it:</strong> Removing observations on the same recorded trajectories gives all estimators the same outage windows and preserves an independent reference where available.</p>
+<p><strong>What changed:</strong> Shinjuku pure inertial outage-end horizontal p95 grew from 438 m after 30 seconds to 1,067 m after 60 seconds. Natural outages can be linked to poor geometry or low-quality fixes and are not represented by a mask alone. Broader coverage and alpine transfer remain unverified.</p>
+<p><a href="fusion.html">See the four-estimator results and audit</a>.</p>
+</section>
 <footer>Dataset: <a href="https://github.com/IPNL-POLYU/UrbanNavDataset#dataset-1-urbannav-tk-20181219">PolyU UrbanNav Tokyo</a> · Aggregate-only research release</footer></main>
 <script>
 "use strict";
